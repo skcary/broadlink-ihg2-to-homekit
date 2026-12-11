@@ -20,7 +20,7 @@ custom_components/cloudthink_broadlink/
 ├── const.py
 ├── entity.py          # 公共属性 / 状态读取
 ├── light.py           # 灯（含亮度、色温映射）
-├── climate.py         # 空调
+├── climate.py         # 空调、地暖
 ├── cover.py           # 窗帘
 ├── switch.py          # 新风等
 ├── sensor.py          # 环境传感器
@@ -34,7 +34,7 @@ custom_components/cloudthink_broadlink/
 
 1. **一个房间一个配置条目**，`entry.data = {"room": "主卧", "light": "主卧的灯"}`
 2. **统一协调器**：`DataUpdateCoordinator` 每 20 秒轮询一次，控制后立即回读
-3. **设备筛选**：按 `roomName` 取该房间的空调 / 窗帘 / 新风 / 传感器 + 一个灯组
+3. **设备筛选**：按 `roomName` 取该房间的空调 / 地暖 / 窗帘 / 新风 / 传感器 + 一个灯组
 4. **灯的策略**：优先用虚拟灯组；没有灯组时，把该房间所有灯都接进来
 5. **附加灯**：如果虚拟灯组漏了某几盏（常见于后期加装的灯），可以在「配置 → 选项」里
    勾选「额外灯」，灯组照旧工作，同时多出几个独立灯实体
@@ -133,6 +133,10 @@ chmod 600 config/cloudthink_broadlink/session.json
 - **换会话**：只替换 `session.json`，不需要重启 HA（代码每次请求都会重读）
 - **改设备清单**：替换 `devices.json` 后重新加载条目
 - **改代码**：必须重启 HA
+
+从 `v0.5.0` 更新到 `v0.6.0` 后，已有房间会接入该房间清单中的地暖。已有的 `session.json` 和 `devices.json` 可以继续使用。重启 HA 会中断正在运行的自动化。
+
+更新后，打开「设置 → 设备与服务 → CloudThink BroadLink」，在房间条目下找到「地暖」。先确认开关状态和室温，再测试「制热」「关闭」和目标温度回读。如需在 Apple「家庭」中控制地暖，把新的地暖实体加入 HomeKit Bridge 的包含列表。
 
 ## 9. 与小米等其它生态共存
 

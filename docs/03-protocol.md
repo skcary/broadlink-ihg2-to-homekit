@@ -134,6 +134,7 @@ UI 应做「乐观更新」，不要等云端回执。
 | `LIGHT` | 灯 / 灯组 | 开关、亮度、色温 |
 | `SWITCH` | 开关 / 面板背光 | 开关 |
 | `AIR_CONDITION` | 空调 | 开关、温度、模式、风速 |
+| `HEATER` | 地暖 | 设备清单声明开关、设温、读温。集成复用既有 houseproxy 温控指令，实际命令和回读待在 HA 上验证 |
 | `CURTAIN` / `CURT_SIMP` | 窗帘 / 窗纱 | 开关、位置 |
 | `AIR_FRESHER` | 新风 | 开关 |
 | `SCENE_PANEL` | 情景面板按键 | 未验证 |

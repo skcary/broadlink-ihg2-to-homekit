@@ -12,6 +12,10 @@ flows.mitm
 mitmproxy-ca*.pem
 mitmproxy-ca*.cer
 
+# 本地构建与文档产物
+/output/
+/tmp/
+
 # 系统
 .DS_Store
 __pycache__/

@@ -20,6 +20,7 @@ _LOGGER = logging.getLogger(__name__)
 BACKGROUND_LIGHTS = {"defaultbglight", "面板背景灯", "厨房复合开关背景灯"}
 CONTROL_TYPES = {
     "AIR_CONDITION",
+    "HEATER",
     "CURTAIN",
     "CURT_SIMP",
     "AIR_FRESHER",
