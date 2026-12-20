@@ -1,15 +1,11 @@
-"""Living room lights.
-
-The exposed device is the mini-app's virtual group "会客组", which supports
-on/off, brightness (0-100 %) and color temperature (exposed by the cloud as a
-0-100 percentage, not kelvin).
-"""
+"""Expose light controls according to discovery actions."""
 
 from __future__ import annotations
 
 import asyncio
 
 from homeassistant.components.light import ColorMode, LightEntity
+from homeassistant.exceptions import ServiceValidationError
 
 from .const import DOMAIN
 from .entity import CloudThinkEntity
@@ -33,14 +29,22 @@ async def async_setup_entry(hass, entry, async_add_entities):
     async_add_entities(
         CloudThinkLight(coordinator, item)
         for item in coordinator.devices
-        if "LIGHT" in (item.get("applianceTypes") or [])
+        if "LIGHT" in (item.get("applianceTypes") or []) and not item.get("_monitor_backlight")
     )
 
 
 class CloudThinkLight(CloudThinkEntity, LightEntity):
-    _attr_supported_color_modes = {ColorMode.COLOR_TEMP}
-    _attr_min_color_temp_kelvin = MIN_KELVIN
-    _attr_max_color_temp_kelvin = MAX_KELVIN
+    def __init__(self, coordinator, device):
+        super().__init__(coordinator, device)
+        actions = device.get("actions") or []
+        self._mode = ColorMode.ONOFF
+        if "setBrightnessPercentage" in actions:
+            self._mode = ColorMode.BRIGHTNESS
+            if "setColorTemperature" in actions:
+                self._mode = ColorMode.COLOR_TEMP
+                self._attr_min_color_temp_kelvin = MIN_KELVIN
+                self._attr_max_color_temp_kelvin = MAX_KELVIN
+        self._attr_supported_color_modes = {self._mode}
 
     @property
     def is_on(self):
@@ -48,10 +52,12 @@ class CloudThinkLight(CloudThinkEntity, LightEntity):
 
     @property
     def color_mode(self):
-        return ColorMode.COLOR_TEMP
+        return self._mode
 
     @property
     def brightness(self):
+        if self._mode == ColorMode.ONOFF:
+            return None
         value = self.state_data.get("brightness")
         # The virtual group reports 0 right after power-on, which is not a real
         # brightness level; treat it as unknown instead of "off at 0 %".
@@ -61,12 +67,18 @@ class CloudThinkLight(CloudThinkEntity, LightEntity):
 
     @property
     def color_temp_kelvin(self):
+        if self._mode != ColorMode.COLOR_TEMP:
+            return None
         value = self.state_data.get("colorTemperatureInKelvin")
         if value is None:
             return None
         return _pct_to_kelvin(float(value))
 
     async def async_turn_on(self, **kwargs):
+        if kwargs.get("brightness") is not None and self._mode == ColorMode.ONOFF:
+            raise ServiceValidationError("该回路不支持亮度调节")
+        if kwargs.get("color_temp_kelvin") is not None and self._mode != ColorMode.COLOR_TEMP:
+            raise ServiceValidationError("该回路不支持色温调节")
         if not self.is_on:
             await self.coordinator.command(self.device, "TurnOnRequest")
             # The group ignores a brightness value sent in the same instant as

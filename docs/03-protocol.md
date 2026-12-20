@@ -87,6 +87,18 @@ Content-Type: application/json
 
 风速取值：`1` 自动、`2` 低、`3` 中、`4` 高（与微信小程序显示一致）。
 
+### 百朗新风
+
+在已核对的多功能控制器上，小程序逐档切换后，`ReportStateRequest` 的 `fanSpeed` 回报如下。数字顺序不能直接当作档位顺序。
+
+| 低风 | 中低 | 中风 | 中高 | 高风 |
+|---|---|---|---|---|
+| 2 | 7 | 3 | 8 | 4 |
+
+- `mode` 的 `FAN` 对应新风，`QUITE` 对应睡眠。后一个值沿用设备原始拼写。
+- `temperature`、`envtemp1`、`humidity` 分别对应室内温度、室外温度、室外湿度。
+- 设备清单声明 `setMode` 和 `setFanSpeed`。v0.7.0 沿用上面的模式和风速请求结构，模式的设备类型使用清单中的 `AIR_FRESHER`。已在这款百朗控制器上核对状态回报，并确认可从 HA 操作。其他型号需另行核对。
+
 ### 窗帘 / 窗纱
 
 | 功能 | header.name | payload 附加 |
@@ -136,7 +148,7 @@ UI 应做「乐观更新」，不要等云端回执。
 | `AIR_CONDITION` | 空调 | 开关、温度、模式、风速 |
 | `HEATER` | 地暖 | 设备清单声明开关、设温、读温。集成复用既有 houseproxy 温控指令，实际命令和回读待在 HA 上验证 |
 | `CURTAIN` / `CURT_SIMP` | 窗帘 / 窗纱 | 开关、位置 |
-| `AIR_FRESHER` | 新风 | 开关 |
+| `AIR_FRESHER` | 新风 | 保留开关，多功能控制器另提供风机、温湿度、诊断和 HA 关机定时 |
 | `SCENE_PANEL` | 情景面板按键 | 未验证 |
 | `ENVIRONMENT_SENSOR` | 环境监测 | 只读 |
 | `GATEWAY` | 网关 | 只读 |

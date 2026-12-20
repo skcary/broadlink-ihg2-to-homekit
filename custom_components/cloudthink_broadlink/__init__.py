@@ -14,6 +14,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .api import CloudThinkAPI
 from .const import DATA_DIR, DEFAULT_ROOM, DOMAIN, PLATFORMS
+from .fresh_air import panel_backlights
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -92,6 +93,7 @@ def selected_devices(
     for light in lights:
         rename = f"{room}的灯" if len(lights) == 1 else (light.get("friendlyName") or "")
         selected.append({**light, "friendlyName": rename} if rename else light)
+    selected.extend(panel_backlights(all_devices, room))
     return selected
 
 

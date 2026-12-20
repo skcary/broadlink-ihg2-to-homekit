@@ -6,6 +6,16 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, Sen
 
 from .const import DOMAIN
 from .entity import CloudThinkEntity
+from .fresh_air import is_controller, reading
+
+AIR_READINGS = {
+    "temperature": ("室内温度", SensorDeviceClass.TEMPERATURE, "°C"),
+    "envtemp1": ("室外温度", SensorDeviceClass.TEMPERATURE, "°C"),
+    "humidity": ("室外湿度", SensorDeviceClass.HUMIDITY, "%"),
+    "mode": ("模式", None, None),
+    "fanSpeed": ("风速", None, None),
+    "faultState": ("故障状态", None, None),
+}
 
 SENSORS = {
     "temperature": ("温度", SensorDeviceClass.TEMPERATURE, "°C"),
@@ -18,6 +28,11 @@ SENSORS = {
 
 async def async_setup_entry(hass, entry, async_add_entities):
     coordinator = hass.data[DOMAIN][entry.entry_id]
+    async_add_entities(
+        FreshAirSensor(coordinator, item, key)
+        for item in coordinator.devices if is_controller(item)
+        for key in AIR_READINGS
+    )
     async_add_entities(
         CloudThinkSensor(coordinator, item, key)
         for item in coordinator.devices
@@ -42,4 +57,17 @@ class CloudThinkSensor(CloudThinkEntity, SensorEntity):
     @property
     def native_value(self):
         return self.state_data.get(self.key)
+
+
+class FreshAirSensor(CloudThinkEntity, SensorEntity):
+    def __init__(self, coordinator, device, key):
+        super().__init__(coordinator, device, key)
+        self.key = key
+        self._attr_name, self._attr_device_class, self._attr_native_unit_of_measurement = AIR_READINGS[key]
+        if self._attr_device_class is not None:
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+
+    @property
+    def native_value(self):
+        return reading(self.state_data, self.key)
 
