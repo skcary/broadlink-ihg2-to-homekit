@@ -45,20 +45,18 @@ def load_integration():
         "exceptions": module("exceptions", ServiceValidationError=Invalid, HomeAssistantError=RuntimeError),
         "helpers.update_coordinator": module("coordinator", DataUpdateCoordinator=dict, UpdateFailed=RuntimeError),
         "helpers.entity": module("entity", DeviceInfo=dict, Entity=FakeEntity, EntityCategory=MagicMock()),
-        "helpers.event": module("event", async_call_later=MagicMock()),
         "const": module("const", EntityCategory=MagicMock()),
         "components.light": module("light", LightEntity=type("Light", (FakeEntity,), {}),
                                   ColorMode=types.SimpleNamespace(ONOFF="onoff", BRIGHTNESS="brightness", COLOR_TEMP="color_temp")),
         "components.fan": module("fan", FanEntity=type("Fan", (FakeEntity,), {}), FanEntityFeature=Features),
         "components.sensor": module("sensor", SensorEntity=type("Sensor", (FakeEntity,), {}),
                                    SensorDeviceClass=MagicMock(), SensorStateClass=MagicMock()),
-        "components.select": module("select", SelectEntity=type("Select", (FakeEntity,), {})),
         "components.binary_sensor": module("binary_sensor", BinarySensorEntity=type("Binary", (FakeEntity,), {}),
                                           BinarySensorDeviceClass=MagicMock()),
     }
     with patch.dict(sys.modules, {"homeassistant."+k: v for k, v in stubs.items()}):
         return {name: importlib.import_module(PKG + ("." + name if name else ""))
-                for name in ("", "light", "fan", "sensor", "binary_sensor", "select")}
+                for name in ("", "light", "fan", "sensor", "binary_sensor")}
 
 
 mods = load_integration()
@@ -125,7 +123,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
 
     async def test_no_extra_entities_for_secondary(self):
         c = coordinator([make_device("新风", ("AIR_FRESHER",), ("turnOn", "turnOff", "setFanSpeed"))])
-        for platform in ("fan", "sensor", "binary_sensor", "select"):
+        for platform in ("fan", "sensor", "binary_sensor"):
             self.assertEqual(await setup(platform, c), [])
 
     async def test_sensors(self):
@@ -154,49 +152,22 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         await fan.async_turn_off()
         c.command.assert_awaited_once_with(dev, "TurnOffRequest")
 
-    async def test_timer_cancel_and_reschedule(self):
+    async def test_fresh_air_platforms_without_local_timer(self):
+        self.assertNotIn("select", mods[""].PLATFORMS)
+        for platform in ("switch", "fan", "sensor", "binary_sensor"):
+            self.assertIn(platform, mods[""].PLATFORMS)
         dev = self.primary()
-        c = coordinator([dev], turnOnState="OFF", connectivity="REACHABLE")
-        timer, = await setup("select", c)
-        timer.hass = object()
-        with self.assertRaises(Invalid):
-            await timer.async_select_option("15 分钟")
-        c.data["新风"]["turnOnState"] = "ON"
-        with patch.object(mods["select"], "async_call_later") as schedule:
-            await timer.async_select_option("15 分钟")
-            self.assertEqual(schedule.call_args.args[1], 900)
-            old = schedule.call_args.args[2]
-            await timer.async_select_option("30 分钟")
-            await old(None)
-            self.assertIn("off_at", timer.extra_state_attributes)
-            stop = schedule.call_args.args[2]
-            await timer.async_select_option("未开启")
-            await stop(None)
-            await timer.async_select_option("60 分钟")
-            c.failed_ids.add("新风")
-            timer._on_update()
-            c.failed_ids.clear()
-            await schedule.call_args.args[2](None)
-            c.command.assert_not_awaited()
-            await timer.async_select_option("120 分钟")
-            await schedule.call_args.args[2](None)
-            await schedule.call_args.args[2](None)
-            c.command.assert_awaited_once_with(dev, "TurnOffRequest")
-            self.assertEqual(timer.extra_state_attributes, {})
+        c = coordinator([dev], turnOnState="ON", connectivity="REACHABLE")
+        fan, = await setup("fan", c)
+        self.assertEqual(fan._attr_unique_id, dev["applianceId"] + "_fan")
+        c.command.assert_not_awaited()
 
     async def test_live_power_report_without_discovery_connectivity(self):
         c = coordinator([self.primary()], turnOnState="ON", mode="QUITE", fanSpeed=2, faultState="NORMAL")
         link, = await setup("binary_sensor", c)
-        timer, = await setup("select", c)
-        timer.hass = object()
         self.assertIs(link.is_on, True)
-        with patch.object(mods["select"], "async_call_later"):
-            await timer.async_select_option("15 分钟")
-            self.assertIn("off_at", timer.extra_state_attributes)
         c.data["新风"] = {"turnOnState": "ON", "connectivity": "UNREACHABLE"}
         self.assertIs(link.is_on, False)
-        timer._on_update()
-        self.assertEqual(timer.extra_state_attributes, {})
         c.data["新风"] = {}
         self.assertIsNone(link.is_on)
         c.command.assert_not_awaited()
